@@ -678,7 +678,6 @@ Function UpdateItems%()
 						EntityFreeze(i\Collider, True)
 						i\RaycastTimer = 35.0
 						ShowEntity(i\Collider)
-						MoveEntity(i\Collider, 0.0, 0.05, 0.0)
 					EndIf
 					i\Nearby = True
 				Else
@@ -738,12 +737,11 @@ Function UpdateItems%()
 				If i\RaycastTimer <= 0.0 And IsFreezed
 					If LinePick(EntityX(i\Collider, True), EntityY(i\Collider, True), EntityZ(i\Collider, True), 0.0, -10.0, 0.0)
 						; ~ Allow item to fall
-						EntityActivate(i\Collider, True)
 						EntityFreeze(i\Collider, False)
+						EntityActivate(i\Collider, True)
 					Else
-						; ~ Can't raycast
-						EntityActivate(i\Collider, False)
-						EntityFreeze(i\Collider, True)
+						; ~ Nearby collision geometry may become available on a later update
+						i\RaycastTimer = 35.0
 					EndIf
 				EndIf
 			EndIf
@@ -819,6 +817,8 @@ Function RaycastItems%()
 	For it.Items = Each Items
 		If (Not it\Picked)
 			PositionEntity(it\Collider, EntityX(it\Collider), EntityY(it\Collider) + 0.011, EntityZ(it\Collider)) ; ~ Move up a little bit
+			EntityFreeze(it\Collider, True)
+			EntityActivate(it\Collider, False)
 			HideEntity(it\Collider)
 		EndIf
 	Next
@@ -829,8 +829,7 @@ Function UpdateNearbyItems%(it.Items)
 	
     For nearby.Items = Each Items
         If nearby <> it And (Not nearby\Picked) And EntityDistanceSquared(it\Collider, nearby\Collider) < 3.0
-			EntityActivate(nearby\Collider, True)
-			nearby\RaycastTimer = 0.0
+			If Not EntityIsFreezed(nearby\Collider) Then EntityActivate(nearby\Collider, True)
         EndIf
     Next
 End Function
@@ -996,12 +995,19 @@ Function DropItem%(item.Items, PlayDropSound% = True, Inv% = True)
 	
 	If item\ItemTemplate\SoundID <> 66 And PlayDropSound Then PlaySound_Strict(snd_I\PickSFX[item\ItemTemplate\SoundID])
 	
-	ShowEntity(item\Collider)
-	PositionEntity(item\Collider, EntityX(Camera), EntityY(Camera), EntityZ(Camera))
+	Local DropX# = EntityX(Camera, True), DropY# = EntityY(Camera, True), DropZ# = EntityZ(Camera, True)
+	
+	PositionEntity(item\Collider, DropX, DropY, DropZ, True)
 	RotateEntity(item\Collider, Rnd(-3.0, 3.0), CameraYaw + Rnd(-20.0, 20.0), 0.0)
-	MoveEntity(item\Collider, 0.07, -0.17, 0.13)
-	EntityTorque(item\Collider, Rnd(-TorqueForce, TorqueForce) * TargetMass, Rnd(-TorqueForce, TorqueForce) * TargetMass, Rnd(-TorqueForce, TorqueForce) * TargetMass)
+	TFormVector(0.07, -0.17, 0.13, item\Collider, 0)
+	If Not LinePick(DropX, DropY, DropZ, TFormedX(), TFormedY(), TFormedZ())
+		MoveEntity(item\Collider, 0.07, -0.17, 0.13)
+	EndIf
+	ResetEntity(item\Collider)
+	ShowEntity(item\Collider)
 	EntityFreeze(item\Collider, False)
+	EntityActivate(item\Collider, True)
+	EntityTorque(item\Collider, Rnd(-TorqueForce, TorqueForce) * TargetMass, Rnd(-TorqueForce, TorqueForce) * TargetMass, Rnd(-TorqueForce, TorqueForce) * TargetMass)
 	item\RaycastTimer = 0.0
 	
 	item\Dropped = 1
